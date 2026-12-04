@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LinkSpark｜附近同好與人脈雷達</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      font-size: 16px;
+    }
+    .ssr-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 2px solid #f59e0b;
+    }
+    .sr-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border: 2px solid #3b82f6;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-28">
+
+  <!-- 頂部極簡導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-5 py-3.5">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-xl">⚡</span>
+        <h1 class="font-black text-xl tracking-tight text-slate-900">LinkSpark</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openAlarmModal()" class="text-sm font-bold bg-amber-500 hover:bg-amber-600 text-white px-3 py-2 rounded-xl shadow-xs active:scale-95 transition flex items-center gap-1">
+          <span>⏰</span> 鬧鐘打卡
+        </button>
+        <button onclick="openCheckinModal()" class="text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl shadow-xs active:scale-95 transition flex items-center gap-1">
+          <span>📍</span> 地標
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-5">
+
+    <!-- ==========================================
+         分頁 1：附近高契合雷達（預設首頁）
+         ========================================== -->
+    <div id="tab-nearby" class="space-y-5">
+      <section class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">📍 附近高契合雷達</h2>
+            <p class="text-sm text-slate-500 mt-0.5" id="location-status-text">目前位置：高雄市三民區（模擬）</p>
+          </div>
+          <button onclick="requestRealGPS()" class="text-sm font-bold text-indigo-600 bg-indigo-50 px-3.5 py-2 rounded-xl active:scale-95 transition">
+            更新定位
+          </button>
+        </div>
+
+        <!-- 距離選擇 -->
+        <div>
+          <div class="text-sm font-bold text-slate-700 mb-2">搜尋半徑範圍</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setRadius(1)" id="rad-1" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">1 公里內</button>
+            <button onclick="setRadius(3)" id="rad-3" class="py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600">3 公里內</button>
+            <button onclick="setRadius(10)" id="rad-10" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">10 公里內</button>
+          </div>
+        </div>
+
+        <!-- 共同點比例門檻 -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-sm font-bold text-slate-700">最低契合度門檻</span>
+            <span id="threshold-display" class="text-base font-black text-indigo-600">60% 以上</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setThreshold(50)" id="th-50" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">50% 以上</button>
+            <button onclick="setThreshold(60)" id="th-60" class="py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600">60% 以上</button>
+            <button onclick="setThreshold(75)" id="th-75" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">75% 以上</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-lg font-black text-slate-900">附近有緣人</h3>
+        <span id="nearby-count-badge" class="text-sm font-bold text-indigo-700 bg-indigo-100 px-3 py-1 rounded-full">0 位符合</span>
+      </div>
+
+      <div id="nearby-list" class="space-y-4"></div>
+    </div>
+
+    <!-- ==========================================
+         分頁 2：標籤複合篩選（含起床時段同好）
+         ========================================== -->
+    <div id="tab-explore" class="hidden space-y-5">
+      <section class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-black text-slate-900">🔍 點選標籤找同好</h2>
+          <button onclick="clearFilters()" id="btn-clear-filter" class="hidden text-sm font-bold text-rose-600">清除條件</button>
+        </div>
+        <p class="text-sm text-slate-500">可複選多個條件（例如：07:00起床 ＋ 日料控）</p>
+
+        <div class="flex flex-wrap gap-2 pt-1" id="all-filter-tags"></div>
+      </section>
+
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-lg font-black text-slate-900">符合條件名單</h3>
+        <span id="explore-count-badge" class="text-sm font-bold text-slate-700 bg-slate-200 px-3 py-1 rounded-full">0 人</span>
+      </div>
+
+      <div id="explore-list" class="space-y-4"></div>
+    </div>
+
+    <!-- ==========================================
+         分頁 3：我的數位名片（含起床時段統計）
+         ========================================== -->
+    <div id="tab-profile" class="hidden space-y-5">
+      <section class="bg-white rounded-3xl p-6 shadow-xs border border-slate-200 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-black">
+              我
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-slate-900">陳冠宇</h2>
+              <p class="text-sm text-slate-500 mt-0.5">星海數位行銷・創辦人</p>
+            </div>
+          </div>
+          <button onclick="openQuizModal()" class="text-sm bg-amber-500 text-white font-bold px-3.5 py-2.5 rounded-xl shadow-xs active:scale-95 transition">
+            🎲 遊戲測驗
+          </button>
+        </div>
+
+        <!-- 主力起床時段與足跡統計雙徽章 -->
+        <div class="grid grid-cols-1 gap-2.5">
+          <div id="my-wakeup-banner" onclick="openAlarmModal()" class="cursor-pointer bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between">
+          </div>
+          <div id="my-country-banner" class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between">
+          </div>
+        </div>
+
+        <p class="text-base text-slate-700 bg-slate-50 p-4 rounded-2xl leading-relaxed">
+          喜歡用數據拆解商業問題，週末不是在晨跑就是在尋找好吃的日式料理。
+        </p>
+
+        <!-- 基本屬性與作息標籤 -->
+        <div>
+          <div class="text-sm font-bold text-slate-400 mb-2">基本與作息（點擊標籤直接找同好）</div>
+          <div class="flex flex-wrap gap-2" id="my-basic-tags"></div>
+        </div>
+
+        <!-- 專長 -->
+        <div>
+          <div class="text-sm font-bold text-indigo-600 mb-2">💼 我的五項專長</div>
+          <div class="flex flex-wrap gap-2" id="my-skill-tags"></div>
+        </div>
+
+        <!-- 興趣 -->
+        <div>
+          <div class="text-sm font-bold text-rose-600 mb-2">🎯 我的五項興趣</div>
+          <div class="flex flex-wrap gap-2" id="my-interest-tags"></div>
+        </div>
+
+        <!-- 特殊與個性標籤 -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-bold text-amber-600">✨ 遊戲解鎖・特殊與個性標籤</span>
+            <button onclick="openQuizModal()" class="text-xs font-bold text-amber-700 underline">+ 玩測驗取得</button>
+          </div>
+          <div class="flex flex-wrap gap-2" id="my-special-tags"></div>
+        </div>
+
+        <!-- Google Maps 精選打卡足跡 -->
+        <div class="pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-sm font-bold text-emerald-700" id="my-places-title">📍 精選 Google Maps 打卡</span>
+            <button onclick="openCheckinModal()" class="text-xs font-bold text-emerald-700 underline">+ 新增打卡</button>
+          </div>
+          <div class="flex flex-wrap gap-2" id="my-pinned-places"></div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- 底部固定導覽列 -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-4 py-2.5">
+    <div class="max-w-md mx-auto grid grid-cols-3 gap-2">
+      <button onclick="switchTab('nearby')" id="nav-nearby" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 bg-indigo-50 font-black transition">
+        <span class="text-xl leading-none mb-1">📍</span>
+        <span class="text-sm">附近雷達</span>
+      </button>
+      <button onclick="switchTab('explore')" id="nav-explore" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold transition">
+        <span class="text-xl leading-none mb-1">🔍</span>
+        <span class="text-sm">標籤篩選</span>
+      </button>
+      <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold transition">
+        <span class="text-xl leading-none mb-1">🪪</span>
+        <span class="text-sm">我的名片</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 彈窗一：兩人緣分比對卡 -->
+  <div id="compare-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <span class="text-sm font-bold text-slate-400">雙人緣分檢測</span>
+        <button onclick="closeCompareModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-base flex items-center justify-center">✕</button>
+      </div>
+      <div id="compare-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗二：隨機抽題趣味測驗 -->
+  <div id="quiz-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <span class="text-sm font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">🎲 遊戲解鎖個性標籤</span>
+        <button onclick="closeQuizModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-base">✕</button>
+      </div>
+      <div id="quiz-content"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗三：Google Maps 餐廳／景點打卡 -->
+  <div id="checkin-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[85vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="text-lg font-black text-slate-900">📍 Google Maps 地標打卡</h3>
+          <p class="text-xs text-slate-500 mt-0.5">選擇餐廳或景點，自動紀錄國家別並比對同好</p>
+        </div>
+        <button onclick="closeCheckinModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-base">✕</button>
+      </div>
+
+      <input type="text" id="gmap-search-input" oninput="renderGmapSuggestions()" placeholder="搜尋餐廳、咖啡廳或旅遊景點..." class="w-full px-4 py-3 rounded-2xl bg-slate-100 border border-slate-200 text-base focus:outline-hidden focus:border-emerald-500" />
+
+      <div class="text-xs font-bold text-slate-400">附近與熱門 Google Maps 地標（點擊立即打卡）</div>
+      <div id="gmap-suggestions-list" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗四：早起鬧鐘設定與每小時起床區間統計 -->
+  <div id="alarm-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex justify-between items-center">
+        <div>
+          <h3 class="text-lg font-black text-slate-900">⏰ 早起鬧鐘與起床時段統計</h3>
+          <p class="text-xs text-slate-500 mt-0.5">系統以 1 小時為區間統計作息，自動配對同步率夥伴</p>
+        </div>
+        <button onclick="closeAlarmModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-base">✕</button>
+      </div>
+
+      <!-- 鬧鐘目標時間與即時起床打卡 -->
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-amber-800">每日目標起床鬧鐘</div>
+            <input type="time" id="alarm-time-input" value="07:00" class="text-2xl font-black text-slate-900 bg-transparent focus:outline-hidden mt-0.5" />
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="alarm-toggle" checked class="w-5 h-5 accent-amber-500" />
+            <span class="text-sm font-bold text-slate-700">已開啟</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="recordWakeupNow()" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-xs active:scale-95 transition">
+            ☀️ 依目前時間起床
+          </button>
+          <button onclick="recordWakeupSimulated('07:05')" class="py-2.5 px-3 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-sm active:scale-95 transition">
+            🧪 模擬 07:05 打卡
+          </button>
+        </div>
+        <p id="wakeup-feedback-msg" class="hidden text-xs font-bold text-emerald-700 bg-emerald-50 p-2 rounded-lg text-center"></p>
+      </div>
+
+      <!-- 過去起床時間分布統計（每 1 小時一區間） -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-sm font-black text-slate-800">📊 過去 30 天起床時段分布</span>
+          <span id="dominant-slot-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800">主力：07:00 區間</span>
+        </div>
+        <div id="wakeup-histogram" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 一鍵找同樣時間起床的人 -->
+      <button onclick="findSameWakeupPeers()" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-base shadow-xs active:scale-95 transition">
+        🔍 尋找同樣在 <span id="btn-slot-label">07:00</span> 起床的同好
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // 1. 狀態與種子資料
+    // ==============================
+    let currentTab = 'nearby';
+    let radiusLimitKm = 3;
+    let scoreThreshold = 60;
+    let activeFilters = [];
+    let myCoords = { lat: 22.6485, lng: 120.3282 };
+
+    const googleMapsPlacesDB = [
+      { name: '碳佐麻里精品燒肉 高雄美術館店', country: '台灣', flag: '🇹🇼', category: '日式燒肉' },
+      { name: '高雄市立美術館', country: '台灣', flag: '🇹🇼', category: '藝文景點' },
+      { name: '駁二藝術特區', country: '台灣', flag: '🇹🇼', category: '旅遊景點' },
+      { name: '東京表參道 藍瓶咖啡', country: '日本', flag: '🇯🇵', category: '咖啡廳' },
+      { name: '京都清水寺', country: '日本', flag: '🇯🇵', category: '旅遊景點' },
+      { name: '曼谷 Iconsiam 暹羅天地', country: '泰國', flag: '🇹🇭', category: '購物景點' },
+      { name: '首爾聖水洞咖啡街', country: '韓國', flag: '🇰🇷', category: '美食商圈' },
+      { name: '衛武營國家藝術文化中心', country: '台灣', flag: '🇹🇼', category: '藝文景點' }
+    ];
+
+    const myProfile = {
+      name: '陳冠宇',
+      company: '星海數位行銷・創辦人',
+      bio: '喜歡用數據拆解商業問題，週末不是在晨跑就是在尋找好吃的日式料理。',
+      birthDecade: '1980年代',
+      city: '高雄市',
+      zodiac: '天秤座',
+      blood: 'O型',
+      skills: ['行銷企劃', 'AI工具應用', '簡報演說', '品牌公關', '數據分析'],
+      interests: ['日料控', '晨跑慢跑', '手沖咖啡', '投資研究', '日本自由行'],
+      specialTags: ['雙面全熟派', '行動飲水機(3000cc+)', '理性數據腦', '話題發電機'],
+      // 過去起床紀錄（24小時制時間字串，系統自動歸類至每小時區間）
+      wakeupHistory: [
+        '06:45', '06:50', '06:55', '06:40',
+        '07:02', '07:05', '07:00', '07:12', '07:08', '07:01', '07:15', '07:04', '07:00', '07:10', '07:03', '07:09',
+        '08:10', '08:25', '08:05', '08:30',
+        '09:15', '09:40'
+      ],
+      checkins: [
+        { name: '碳佐麻里精品燒肉 高雄美術館店', country: '台灣', flag: '🇹🇼' },
+        { name: '東京表參道 藍瓶咖啡', country: '日本', flag: '🇯🇵' },
+        { name: '曼谷 Iconsiam 暹羅天地', country: '泰國', flag: '🇹🇭' },
+        { name: '駁二藝術特區', country: '台灣', flag: '🇹🇼' }
+      ]
+    };
+
+    const membersDB = [
+      {
+        id: 1,
+        name: '林雅婷',
+        avatarBg: 'from-rose-500 to-orange-400',
+        lat: 22.6512, lng: 120.3295,
+        company: '築夢建築師事務所・專案經理',
+        bio: '熱愛空間美學與日本建築旅行，下班後喜歡小酌一杯紅酒。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '天秤座',
+        blood: 'A型',
+        wakeupSlot: '07:00起床', // 主力起床區間
+        skills: ['專案控管', '平面視覺設計', '活動策展', '簡報演說', '品牌公關'],
+        interests: ['日料控', '日本自由行', '品酒微醺', '登山露營', '閱讀商業書'],
+        specialTags: ['雙面全熟派', '飯店放空派', '美感細節控'],
+        checkins: [
+          { name: '碳佐麻里精品燒肉 高雄美術館店', country: '台灣', flag: '🇹🇼' },
+          { name: '東京表參道 藍瓶咖啡', country: '日本', flag: '🇯🇵' },
+          { name: '首爾聖水洞咖啡街', country: '韓國', flag: '🇰🇷' },
+          { name: '高雄市立美術館', country: '台灣', flag: '🇹🇼' }
+        ]
+      },
+      {
+        id: 2,
+        name: '張哲瑋',
+        avatarBg: 'from-blue-600 to-cyan-500',
+        lat: 22.6580, lng: 120.3190,
+        company: '瑞豐科技・技術長 CTO',
+        bio: '寫程式也寫交易策略，每天早上固定跑 5K 醒腦。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '水瓶座',
+        blood: 'O型',
+        wakeupSlot: '06:00起床',
+        skills: ['網頁與程式', 'AI工具應用', '數據分析', '投資理財', '團隊管理'],
+        interests: ['晨跑慢跑', '投資研究', '手沖咖啡', '健身重訓', '日料控'],
+        specialTags: ['行動飲水機(3000cc+)', '晨型自律人', '理性數據腦'],
+        checkins: [
+          { name: '碳佐麻里精品燒肉 高雄美術館店', country: '台灣', flag: '🇹🇼' },
+          { name: '京都清水寺', country: '日本', flag: '🇯🇵' }
+        ]
+      },
+      {
+        id: 3,
+        name: '劉家豪',
+        avatarBg: 'from-amber-500 to-red-500',
+        lat: 22.6695, lng: 120.3210,
+        company: '南台灣冷鏈物流・營運副總',
+        bio: '傳統產業二代接班轉型中，正在導入 AI 自動化系統，歡迎同業交流。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '獅子座',
+        blood: 'O型',
+        wakeupSlot: '07:00起床',
+        skills: ['團隊管理', '業務開發', 'AI工具應用', '專案控管', '投資理財'],
+        interests: ['健身重訓', '日料控', '登山露營', '國內秘境旅遊', '投資研究'],
+        specialTags: ['雙面全熟派', '特種兵踩點王', '行動派決策者'],
+        checkins: [
+          { name: '碳佐麻里精品燒肉 高雄美術館店', country: '台灣', flag: '🇹🇼' },
+          { name: '曼谷 Iconsiam 暹羅天地', country: '泰國', flag: '🇹🇭' }
+        ]
+      },
+      {
+        id: 4,
+        name: '蔡佩珊',
+        avatarBg: 'from-teal-500 to-emerald-500',
+        lat: 22.6260, lng: 120.3410,
+        company: '康健連鎖診所・營運長',
+        bio: '關注預防醫學與大健康產業，喜歡研究健康料理與瑜伽。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '處女座',
+        blood: 'O型',
+        wakeupSlot: '07:00起床',
+        skills: ['團隊管理', '行銷企劃', '數據分析', '活動策展', '品牌公關'],
+        interests: ['烹飪烘焙', '晨跑慢跑', '閱讀商業書', '手沖咖啡', '國內秘境旅遊'],
+        specialTags: ['行動飲水機(3000cc+)', '晨型自律人', '溫暖傾聽者'],
+        checkins: [
+          { name: '衛武營國家藝術文化中心', country: '台灣', flag: '🇹🇼' }
+        ]
+      }
+    ];
+
+    const questionPool = [
+      {
+        q: '做重大決定時，你通常靠什麼判斷？',
+        a: { label: '📊 看數據與邏輯分析', tag: '理性數據腦' },
+        b: { label: '✨ 相信直覺與第一印象', tag: '直覺靈感派' }
+      },
+      {
+        q: '在陌生聚會場合裡，你通常是？',
+        a: { label: '🎤 主動破冰的話題發電機', tag: '話題發電機' },
+        b: { label: '👂 觀察全局的溫暖傾聽者', tag: '溫暖傾聽者' }
+      },
+      {
+        q: '早餐店點荷包蛋，你的堅持是？',
+        a: { label: '🍳 雙面全熟焦香派', tag: '雙面全熟派' },
+        b: { label: '🥚 半熟蛋黃流心控', tag: '半熟流心控' }
+      },
+      {
+        q: '難得休假出國旅遊的風格？',
+        a: { label: '🏃 行程排滿的特種兵踩點', tag: '特種兵踩點王' },
+        b: { label: '🛌 睡到自然醒的飯店放空派', tag: '飯店放空派' }
+      },
+      {
+        q: '面對突發狀況或新專案時？',
+        a: { label: '⚡ 先做了再說的行動派', tag: '行動派決策者' },
+        b: { label: '📐 規劃周全才出手的佈局者', tag: '周全佈局者' }
+      }
+    ];
+
+    let activeQuizBatch = [];
+    let quizStep = 0;
+
+    // ==============================
+    // 2. 起床時間區間統計邏輯（每 1 小時一區間）
+    // ==============================
+    function getWakeupStats() {
+      // 定義常見起床區間（05:00 ~ 10:00+）
+      const buckets = [
+        { hour: 5, label: '05:00 - 05:59', tag: '05:00起床', count: 0 },
+        { hour: 6, label: '06:00 - 06:59', tag: '06:00起床', count: 0 },
+        { hour: 7, label: '07:00 - 07:59', tag: '07:00起床', count: 0 },
+        { hour: 8, label: '08:00 - 08:59', tag: '08:00起床', count: 0 },
+        { hour: 9, label: '09:00 - 09:59', tag: '09:00起床', count: 0 }
+      ];
+
+      myProfile.wakeupHistory.forEach(timeStr => {
+        const h = parseInt(timeStr.split(':')[0], 10);
+        const found = buckets.find(b => b.hour === h);
+        if (found) found.count++;
+      });
+
+      const total = myProfile.wakeupHistory.length || 1;
+      buckets.forEach(b => {
+        b.percent = Math.round((b.count / total) * 100);
+      });
+
+      // 找出次數最多的主力起床區間
+      const dominant = [...buckets].sort((a, b) => b.count - a.count)[0];
+      return { buckets, dominant, total };
+    }
+
+    function getUniqueCountries(checkins) {
+      const map = new Map();
+      checkins.forEach(c => {
+        if (!map.has(c.country)) {
+          map.set(c.country, c.flag);
+        }
+      });
+      return Array.from(map.entries()).map(([country, flag]) => ({ country, flag }));
+    }
+
+    function getDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (km < 1) return `${Math.round(km * 1000)}m`;
+      return `${km.toFixed(1)}km`;
+    }
+
+    function calculateMatch(person) {
+      const myWakeup = getWakeupStats().dominant.tag;
+      const sharedBasics = [];
+      if (myWakeup === person.wakeupSlot) sharedBasics.push(person.wakeupSlot);
+      if (myProfile.birthDecade === person.birthDecade) sharedBasics.push(person.birthDecade);
+      if (myProfile.city === person.city) sharedBasics.push(person.city);
+      if (myProfile.zodiac === person.zodiac) sharedBasics.push(person.zodiac);
+      if (myProfile.blood === person.blood) sharedBasics.push(person.blood);
+
+      const sharedSkills = person.skills.filter(s => myProfile.skills.includes(s));
+      const sharedInterests = person.interests.filter(i => myProfile.interests.includes(i));
+      const sharedSpecials = person.specialTags.filter(t => myProfile.specialTags.includes(t));
+
+      const myPlaceNames = myProfile.checkins.map(c => c.name);
+      const sharedPlaces = person.checkins.filter(c => myPlaceNames.includes(c.name));
+
+      const myCountries = getUniqueCountries(myProfile.checkins).map(c => c.country).filter(c => c !== '台灣');
+      const personCountries = getUniqueCountries(person.checkins).filter(c => myCountries.includes(c.country));
+
+      const totalSharedCount =
+        sharedBasics.length + sharedSkills.length + sharedInterests.length + sharedSpecials.length + sharedPlaces.length + personCountries.length;
+
+      const score = Math.min(99, 35 + totalSharedCount * 8);
+      const distanceKm = getDistanceKm(myCoords.lat, myCoords.lng, person.lat, person.lng);
+
+      let tier = { code: 'N', title: '初次相識', badgeClass: 'bg-slate-200 text-slate-700', cardClass: 'bg-white border-slate-200' };
+      if (totalSharedCount >= 6) {
+        tier = { code: 'SSR', title: '靈魂雙胞胎', badgeClass: 'bg-amber-500 text-white', cardClass: 'ssr-card' };
+      } else if (totalSharedCount >= 4) {
+        tier = { code: 'SR', title: '相見恨晚', badgeClass: 'bg-blue-600 text-white', cardClass: 'sr-card' };
+      }
+
+      return {
+        sharedBasics, sharedSkills, sharedInterests, sharedSpecials, sharedPlaces, personCountries,
+        totalSharedCount, score, distanceKm, tier
+      };
+    }
+
+    // ==============================
+    // 3. 分頁與條件控制
+    // ==============================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      ['nearby', 'explore', 'profile'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 bg-indigo-50 font-black transition';
+        } else {
+          navBtn.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold transition';
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setRadius(km) {
+      radiusLimitKm = km;
+      [1, 3, 10].forEach(val => {
+        const btn = document.getElementById(`rad-${val}`);
+        btn.className = val === km
+          ? 'py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600'
+          : 'py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200';
+      });
+      renderNearbyList();
+    }
+
+    function setThreshold(val) {
+      scoreThreshold = val;
+      document.getElementById('threshold-display').textContent = `${val}% 以上`;
+      [50, 60, 75].forEach(num => {
+        const btn = document.getElementById(`th-${num}`);
+        btn.className = num === val
+          ? 'py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600'
+          : 'py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200';
+      });
+      renderNearbyList();
+    }
+
+    function requestRealGPS() {
+      const statusEl = document.getElementById('location-status-text');
+      if (!navigator.geolocation) {
+        statusEl.textContent = '瀏覽器不支援 GPS 定位';
+        return;
+      }
+      statusEl.textContent = '正在取得手機 GPS 位置...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          statusEl.textContent = '目前位置：已開啟手機即時定位';
+          renderNearbyList();
+        },
+        () => {
+          statusEl.textContent = '定位未授權，維持高雄市三民區模擬座標';
+        }
+      );
+    }
+
+    // ==============================
+    // 4. 卡片與清單渲染
+    // ==============================
+    function buildPersonCardHTML(person, match, showDistance = false) {
+      const countryCount = getUniqueCountries(person.checkins).length;
+      const topShared = [
+        ...match.sharedBasics,
+        ...match.sharedSkills,
+        ...match.sharedInterests,
+        ...match.sharedSpecials
+      ].slice(0, 3);
+
+      return `
+        <div onclick="openCompareModal(${person.id})" class="cursor-pointer rounded-3xl p-5 shadow-xs border transition active:scale-[0.99] ${match.tier.cardClass}">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${person.avatarBg} text-white font-black text-xl flex items-center justify-center shrink-0">
+                ${person.name.slice(0, 1)}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-black text-lg text-slate-900 truncate">${person.name}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">⏰ ${person.wakeupSlot}</span>
+                  <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">🌍 ${countryCount}國</span>
+                  ${showDistance ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white shrink-0">📍 ${formatDistance(match.distanceKm)}</span>` : ''}
+                </div>
+                <p class="text-sm text-slate-600 truncate mt-1">${person.company}</p>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0 pl-2">
+              <div class="text-2xl font-black text-indigo-600 leading-none">${match.score}%</div>
+              <div class="text-xs font-bold text-slate-500 mt-1">契合度</div>
+            </div>
+          </div>
+
+          ${topShared.length > 0 ? `
+            <div class="mt-4 pt-3.5 border-t border-slate-200/70 flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-amber-800">✨ 共同點：</span>
+              ${topShared.map(t => `
+                <span class="text-sm px-3 py-1 rounded-xl bg-white/90 text-slate-800 font-bold border border-slate-200/80">#${t}</span>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderNearbyList() {
+      const results = membersDB
+        .map(person => ({ person, match: calculateMatch(person) }))
+        .filter(item => item.match.distanceKm <= radiusLimitKm && item.match.score >= scoreThreshold)
+        .sort((a, b) => b.match.score - a.match.score);
+
+      document.getElementById('nearby-count-badge').textContent = `${results.length} 位符合`;
+      const container = document.getElementById('nearby-list');
+
+      if (results.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200 space-y-2">
+            <div class="text-4xl">📡</div>
+            <p class="text-base font-bold text-slate-800">這個範圍內暫無符合門檻的人</p>
+            <p class="text-sm text-slate-500">試著放寬搜尋距離或調低契合度門檻</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = results.map(r => buildPersonCardHTML(r.person, r.match, true)).join('');
+    }
+
+    function renderExploreSection() {
+      const tagPool = ['07:00起床', '06:00起床', '日料控', '高雄市', '1980年代', 'AI工具應用', '晨跑慢跑', '手沖咖啡', '天秤座', '理性數據腦'];
+      document.getElementById('all-filter-tags').innerHTML = tagPool.map(tag => {
+        const active = activeFilters.includes(tag);
+        return `
+          <button onclick="toggleFilter('${tag}')" class="text-sm px-3.5 py-2 rounded-xl font-bold border transition ${
+            active
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-slate-50 text-slate-700 border-slate-200'
+          }">
+            ${active ? '✓ ' : ''}#${tag}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('btn-clear-filter').classList.toggle('hidden', activeFilters.length === 0);
+
+      const filtered = membersDB.filter(person => {
+        if (activeFilters.length === 0) return true;
+        const allTags = [person.wakeupSlot, person.birthDecade, person.city, person.zodiac, person.blood, ...person.skills, ...person.interests, ...person.specialTags];
+        return activeFilters.every(f => allTags.includes(f));
+      }).map(person => ({ person, match: calculateMatch(person) }))
+        .sort((a, b) => b.match.score - a.match.score);
+
+      document.getElementById('explore-count-badge').textContent = `${filtered.length} 人`;
+      document.getElementById('explore-list').innerHTML = filtered.map(r => buildPersonCardHTML(r.person, r.match, false)).join('');
+    }
+
+    function toggleFilter(tag) {
+      if (activeFilters.includes(tag)) {
+        activeFilters = activeFilters.filter(t => t !== tag);
+      } else {
+        activeFilters.push(tag);
+      }
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    function clearFilters() {
+      activeFilters = [];
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    function jumpToTagSearch(tag) {
+      activeFilters = [tag];
+      switchTab('explore');
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    function renderProfileSection() {
+      const wakeupStats = getWakeupStats();
+      document.getElementById('my-wakeup-banner').innerHTML = `
+        <div>
+          <div class="text-xs font-bold text-amber-800">作息統計（點擊查看各小時分布）</div>
+          <div class="text-base font-black text-amber-950 mt-0.5">
+            ⏰ 最常起床時段：${wakeupStats.dominant.label}（佔 ${wakeupStats.dominant.percent}%）
+          </div>
+        </div>
+        <span class="text-xs font-black bg-white text-amber-800 px-3 py-1.5 rounded-xl border border-amber-200 shrink-0">
+          統計詳情 ›
+        </span>
+      `;
+
+      const countries = getUniqueCountries(myProfile.checkins);
+      document.getElementById('my-country-banner').innerHTML = `
+        <div>
+          <div class="text-xs font-bold text-emerald-700">足跡護照統計</div>
+          <div class="text-base font-black text-emerald-950 mt-0.5">
+            🌍 已解鎖 ${countries.length} 個國家（${countries.map(c => c.flag + c.country).join('・')}）
+          </div>
+        </div>
+        <span class="text-sm font-black bg-white text-emerald-700 px-3 py-1 rounded-xl border border-emerald-200 shrink-0">
+          ${myProfile.checkins.length} 打卡
+        </span>
+      `;
+
+      const basics = [wakeupStats.dominant.tag, myProfile.birthDecade, myProfile.city, myProfile.zodiac, myProfile.blood];
+      document.getElementById('my-basic-tags').innerHTML = basics.map((t, idx) => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl font-bold border ${
+          idx === 0
+            ? 'bg-amber-100 text-amber-900 border-amber-300'
+            : 'bg-slate-100 text-slate-800 border-slate-200'
+        }">${idx === 0 ? '⏰ ' : '#'}#${t}</button>
+      `).join('');
+
+      document.getElementById('my-skill-tags').innerHTML = myProfile.skills.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-800 font-bold border border-indigo-200">#${t}</button>
+      `).join('');
+
+      document.getElementById('my-interest-tags').innerHTML = myProfile.interests.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-rose-50 text-rose-800 font-bold border border-rose-200">#${t}</button>
+      `).join('');
+
+      document.getElementById('my-special-tags').innerHTML = myProfile.specialTags.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-amber-50 text-amber-900 font-bold border border-amber-300">🏅 #${t}</button>
+      `).join('');
+
+      document.getElementById('my-places-title').textContent = `📍 Google Maps 打卡紀錄（顯示最新 4 筆）`;
+      document.getElementById('my-pinned-places').innerHTML = myProfile.checkins.slice(0, 4).map(c => `
+        <span class="text-sm px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-900 font-bold border border-emerald-200">${c.flag} ${c.name}</span>
+      `).join('');
+    }
+
+    // ==============================
+    // 5. 雙人比對彈窗
+    // ==============================
+    function openCompareModal(personId) {
+      const person = membersDB.find(p => p.id === personId);
+      if (!person) return;
+      const match = calculateMatch(person);
+      const personCountries = getUniqueCountries(person.checkins);
+      const myWakeupTag = getWakeupStats().dominant.tag;
+
+      let icebreaker = `你們都在${person.city}生活，不妨聊聊最近的工作與生活近況！`;
+      if (myWakeupTag === person.wakeupSlot) {
+        icebreaker = `你們都是「${person.wakeupSlot}」的同作息夥伴！早上這個時段你們通常都在做什麼開啟一天？`;
+      } else if (match.sharedPlaces.length > 0) {
+        icebreaker = `太巧了！你們都曾在 Google Maps 打卡「${match.sharedPlaces[0].name}」，直接問他這家店必點哪道菜吧！`;
+      }
+
+      const displayPlacesHTML = match.sharedPlaces.length > 0
+        ? match.sharedPlaces.map(c => `
+            <span class="text-sm px-3 py-1.5 rounded-xl font-bold bg-emerald-100 text-emerald-900 border border-emerald-400">
+              🔥 共同打卡：${c.flag} ${c.name}
+            </span>
+          `).join('')
+        : person.checkins.slice(0, 2).map(c => `
+            <span class="text-sm px-3 py-1.5 rounded-xl font-bold bg-slate-100 text-slate-600 border border-slate-200">
+              ${c.flag} ${c.name}
+            </span>
+          `).join('');
+
+      document.getElementById('compare-modal-content').innerHTML = `
+        <div class="rounded-2xl p-4 mb-4 ${match.tier.cardClass}">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-black px-2.5 py-1 rounded-full ${match.tier.badgeClass}">${match.tier.code}・${match.tier.title}</span>
+              <h3 class="text-xl font-black text-slate-900 mt-2">${person.name}</h3>
+              <p class="text-sm text-slate-600 mt-0.5">${person.company}</p>
+            </div>
+            <div class="text-center bg-white px-3.5 py-2 rounded-2xl">
+              <div class="text-2xl font-black text-indigo-600">${match.score}%</div>
+              <div class="text-xs font-bold text-slate-500">契合度</div>
+            </div>
+          </div>
+          <p class="text-sm text-slate-700 mt-3 bg-white/80 p-3 rounded-xl leading-relaxed">${person.bio}</p>
+        </div>
+
+        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 mb-4">
+          <div class="text-sm font-black text-indigo-900 mb-1">💡 破冰話題建議</div>
+          <p class="text-sm text-indigo-950 leading-relaxed">${icebreaker}</p>
+        </div>
+
+        <div class="mb-4">
+          <div class="text-sm font-bold text-slate-500 mb-2">⏰ 作息與旅遊國家（解鎖 ${personCountries.length} 國）</div>
+          <div class="flex flex-wrap gap-2 mb-2">
+            <span class="text-sm px-3 py-1.5 rounded-xl font-bold ${
+              myWakeupTag === person.wakeupSlot
+                ? 'bg-amber-500 text-white'
+                : 'bg-amber-50 text-amber-900 border border-amber-200'
+            }">
+              ⏰ 主力作息：${person.wakeupSlot} ${myWakeupTag === person.wakeupSlot ? '（與你同步！）' : ''}
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-2">${displayPlacesHTML}</div>
+        </div>
+
+        <div class="mb-4">
+          <div class="text-sm font-bold text-amber-600 mb-2">✨ 遊戲特殊與個性標籤</div>
+          <div class="flex flex-wrap gap-2">
+            ${person.specialTags.map(tag => {
+              const isShared = myProfile.specialTags.includes(tag);
+              return `<span class="text-sm px-3 py-1.5 rounded-xl font-bold ${isShared ? 'bg-amber-500 text-white' : 'bg-amber-50 text-amber-900 border border-amber-200'}">🏅 #${tag}</span>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="mb-5">
+          <div class="text-sm font-bold text-slate-500 mb-2">🎯 專長與興趣（點「+我也是」複製標籤）</div>
+          <div class="flex flex-wrap gap-2">
+            ${[...person.skills, ...person.interests].map(tag => {
+              const isShared = myProfile.skills.includes(tag) || myProfile.interests.includes(tag);
+              const cat = person.skills.includes(tag) ? 'skills' : 'interests';
+              return isShared
+                ? `<span class="text-sm px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">✓ #${tag}</span>`
+                : `<button onclick="adoptTag('${cat}', '${tag}', ${person.id})" class="text-sm px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 font-bold">#${tag} <span class="text-indigo-600 ml-1">+我也是</span></button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <button onclick="closeCompareModal()" class="w-full py-3.5 rounded-2xl bg-slate-900 text-white font-bold text-base">關閉</button>
+      `;
+
+      const modal = document.getElementById('compare-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCompareModal() {
+      const modal = document.getElementById('compare-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function adoptTag(category, tag, personId) {
+      if (!myProfile[category].includes(tag)) {
+        if (myProfile[category].length >= 5) myProfile[category].pop();
+        myProfile[category].unshift(tag);
+        renderAll();
+        openCompareModal(personId);
+      }
+    }
+
+    // ==============================
+    // 6. Google Maps 模擬打卡功能
+    // ==============================
+    function openCheckinModal() {
+      document.getElementById('gmap-search-input').value = '';
+      renderGmapSuggestions();
+      const modal = document.getElementById('checkin-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCheckinModal() {
+      const modal = document.getElementById('checkin-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderGmapSuggestions() {
+      const keyword = document.getElementById('gmap-search-input').value.trim().toLowerCase();
+      const myCheckedNames = myProfile.checkins.map(c => c.name);
+
+      const list = googleMapsPlacesDB.filter(p =>
+        p.name.toLowerCase().includes(keyword) || p.country.includes(keyword)
+      );
+
+      document.getElementById('gmap-suggestions-list').innerHTML = list.map(place => {
+        const alreadyChecked = myCheckedNames.includes(place.name);
+        return `
+          <div onclick="checkinPlace('${place.name}', '${place.country}', '${place.flag}')" class="cursor-pointer p-3.5 rounded-2xl border flex items-center justify-between transition ${
+            alreadyChecked ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200 hover:border-emerald-500'
+          }">
+            <div>
+              <div class="font-bold text-base text-slate-900">${place.flag} ${place.name}</div>
+              <div class="text-xs text-slate-500 mt-0.5">${place.country}・${place.category}</div>
+            </div>
+            <span class="text-xs font-bold px-3 py-1.5 rounded-xl ${
+              alreadyChecked ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+            }">
+              ${alreadyChecked ? '✓ 已打卡' : '+ 打卡'}
+            </span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function checkinPlace(name, country, flag) {
+      if (!myProfile.checkins.some(c => c.name === name)) {
+        myProfile.checkins.unshift({ name, country, flag });
+        renderAll();
+        renderGmapSuggestions();
+      }
+    }
+
+    // ==============================
+    // 7. 鬧鐘打卡與每小時起床分布統計
+    // ==============================
+    function openAlarmModal() {
+      document.getElementById('wakeup-feedback-msg').classList.add('hidden');
+      renderWakeupHistogram();
+      const modal = document.getElementById('alarm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAlarmModal() {
+      const modal = document.getElementById('alarm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function recordWakeupNow() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      recordWakeupSimulated(`${hh}:${mm}`);
+    }
+
+    function recordWakeupSimulated(timeStr) {
+      myProfile.wakeupHistory.push(timeStr);
+      const msgEl = document.getElementById('wakeup-feedback-msg');
+      msgEl.textContent = `✓ 已紀錄今日起床時間 ${timeStr}，時段統計已即時更新！`;
+      msgEl.classList.remove('hidden');
+      renderWakeupHistogram();
+      renderAll();
+    }
+
+    function renderWakeupHistogram() {
+      const stats = getWakeupStats();
+      document.getElementById('dominant-slot-badge').textContent = `主力：${stats.dominant.tag}`;
+      document.getElementById('btn-slot-label').textContent = stats.dominant.tag;
+
+      document.getElementById('wakeup-histogram').innerHTML = stats.buckets.map(b => {
+        const isTop = b.hour === stats.dominant.hour;
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-bold">
+              <span class="${isTop ? 'text-indigo-700 font-black' : 'text-slate-600'}">
+                ${b.label} ${isTop ? '👑 最常起床' : ''}
+              </span>
+              <span class="text-slate-700">${b.count} 天（${b.percent}%）</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-300 ${isTop ? 'bg-indigo-600' : 'bg-slate-400'}" style="width: ${b.percent}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function findSameWakeupPeers() {
+      const dominantTag = getWakeupStats().dominant.tag;
+      closeAlarmModal();
+      jumpToTagSearch(dominantTag);
+    }
+
+    // ==============================
+    // 8. 遊戲測驗
+    // ==============================
+    function openQuizModal() {
+      const shuffled = [...questionPool].sort(() => Math.random() - 0.5);
+      activeQuizBatch = shuffled.slice(0, 3);
+      quizStep = 0;
+      renderQuizStep();
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQuizModal() {
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderQuizStep() {
+      const container = document.getElementById('quiz-content');
+      if (quizStep >= activeQuizBatch.length) {
+        container.innerHTML = `
+          <div class="text-center py-4 space-y-3">
+            <div class="text-4xl">🎉</div>
+            <h4 class="text-xl font-black text-slate-900">特殊與個性標籤已更新！</h4>
+            <p class="text-sm text-slate-600">所有個性標籤皆由遊戲自動生成，並已同步更新全站契合度。</p>
+            <button onclick="closeQuizModal()" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-base">完成</button>
+          </div>
+        `;
+        renderAll();
+        return;
+      }
+
+      const item = activeQuizBatch[quizStep];
+      container.innerHTML = `
+        <div class="text-sm text-slate-400 font-bold mb-1">遊戲題目 ${quizStep + 1} / ${activeQuizBatch.length}</div>
+        <h4 class="text-lg font-black text-slate-900 mb-4">${item.q}</h4>
+        <div class="space-y-3">
+          <button onclick="answerQuiz('${item.a.tag}', '${item.b.tag}')" class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 font-bold text-base transition">${item.a.label}</button>
+          <button onclick="answerQuiz('${item.b.tag}', '${item.a.tag}')" class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 font-bold text-base transition">${item.b.label}</button>
+        </div>
+      `;
+    }
+
+    function answerQuiz(chosenTag, oppositeTag) {
+      myProfile.specialTags = myProfile.specialTags.filter(t => t !== oppositeTag && t !== chosenTag);
+      myProfile.specialTags.unshift(chosenTag);
+      if (myProfile.specialTags.length > 4) myProfile.specialTags.pop();
+      quizStep++;
+      renderQuizStep();
+    }
+
+    function renderAll() {
+      renderNearbyList();
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
