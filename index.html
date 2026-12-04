@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LinkSpark｜附近同好與人脈雷達</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      font-size: 16px;
+    }
+    .ssr-card {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 2px solid #f59e0b;
+    }
+    .sr-card {
+      background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+      border: 2px solid #3b82f6;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-28">
+
+  <!-- 頂部極簡導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-5 py-3.5">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-xl">⚡</span>
+        <h1 class="font-black text-xl tracking-tight text-slate-900">LinkSpark</h1>
+      </div>
+
+      <!-- 商務 / 聯誼 情境切換 -->
+      <div class="flex bg-slate-100 p-1 rounded-full border border-slate-200 text-sm font-bold">
+        <button id="btn-mode-business" onclick="setMode('business')" class="px-4 py-1.5 rounded-full bg-indigo-600 text-white transition">商務</button>
+        <button id="btn-mode-social" onclick="setMode('social')" class="px-4 py-1.5 rounded-full text-slate-600 transition">聯誼</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-5">
+
+    <!-- ==========================================
+         分頁 1：附近高契合雷達（預設首頁）
+         ========================================== -->
+    <div id="tab-nearby" class="space-y-5">
+      <!-- 雷達條件設定卡 -->
+      <section class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-black text-slate-900">📍 附近高契合雷達</h2>
+            <p class="text-sm text-slate-500 mt-0.5" id="location-status-text">目前位置：高雄市三民區（模擬）</p>
+          </div>
+          <button onclick="requestRealGPS()" class="text-sm font-bold text-indigo-600 bg-indigo-50 px-3.5 py-2 rounded-xl active:scale-95 transition">
+            更新定位
+          </button>
+        </div>
+
+        <!-- 距離選擇按鈕 -->
+        <div>
+          <div class="text-sm font-bold text-slate-700 mb-2">搜尋半徑範圍</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setRadius(1)" id="rad-1" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">1 公里內</button>
+            <button onclick="setRadius(3)" id="rad-3" class="py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600">3 公里內</button>
+            <button onclick="setRadius(10)" id="rad-10" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">10 公里內</button>
+          </div>
+        </div>
+
+        <!-- 共同點比例門檻 -->
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-sm font-bold text-slate-700">最低契合度門檻</span>
+            <span id="threshold-display" class="text-base font-black text-indigo-600">60% 以上</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setThreshold(50)" id="th-50" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">50% 以上</button>
+            <button onclick="setThreshold(60)" id="th-60" class="py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600">60% 以上</button>
+            <button onclick="setThreshold(75)" id="th-75" class="py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200">75% 以上</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 附近符合結果標題 -->
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-lg font-black text-slate-900">附近有緣人</h3>
+        <span id="nearby-count-badge" class="text-sm font-bold text-indigo-700 bg-indigo-100 px-3 py-1 rounded-full">0 位符合</span>
+      </div>
+
+      <!-- 附近名單容器 -->
+      <div id="nearby-list" class="space-y-4"></div>
+    </div>
+
+    <!-- ==========================================
+         分頁 2：標籤複合篩選
+         ========================================== -->
+    <div id="tab-explore" class="hidden space-y-5">
+      <section class="bg-white rounded-3xl p-5 shadow-xs border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-black text-slate-900">🔍 點選標籤找同好</h2>
+          <button onclick="clearFilters()" id="btn-clear-filter" class="hidden text-sm font-bold text-rose-600">清除條件</button>
+        </div>
+        <p class="text-sm text-slate-500">可複選多個條件（例如：日料控 ＋ 1980年代）</p>
+
+        <!-- 標籤按鈕池 -->
+        <div class="flex flex-wrap gap-2 pt-1" id="all-filter-tags"></div>
+      </section>
+
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-lg font-black text-slate-900">符合條件名單</h3>
+        <span id="explore-count-badge" class="text-sm font-bold text-slate-700 bg-slate-200 px-3 py-1 rounded-full">0 人</span>
+      </div>
+
+      <div id="explore-list" class="space-y-4"></div>
+    </div>
+
+    <!-- ==========================================
+         分頁 3：我的數位名片
+         ========================================== -->
+    <div id="tab-profile" class="hidden space-y-5">
+      <section class="bg-white rounded-3xl p-6 shadow-xs border border-slate-200 space-y-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-black">
+              我
+            </div>
+            <div>
+              <h2 class="text-xl font-black text-slate-900">陳冠宇</h2>
+              <p class="text-sm text-slate-500 mt-0.5">星海數位行銷・創辦人</p>
+            </div>
+          </div>
+          <button onclick="openQuizModal()" class="text-sm bg-amber-500 text-white font-bold px-3.5 py-2.5 rounded-xl shadow-xs active:scale-95 transition">
+            🎲 測驗
+          </button>
+        </div>
+
+        <p class="text-base text-slate-700 bg-slate-50 p-4 rounded-2xl leading-relaxed">
+          喜歡用數據拆解商業問題，週末不是在晨跑就是在尋找好吃的日式料理。
+        </p>
+
+        <!-- 基本屬性 -->
+        <div>
+          <div class="text-sm font-bold text-slate-400 mb-2">基本資料（點擊標籤直接搜尋同好）</div>
+          <div class="flex flex-wrap gap-2" id="my-basic-tags"></div>
+        </div>
+
+        <!-- 專長 -->
+        <div>
+          <div class="text-sm font-bold text-indigo-600 mb-2">💼 我的五項專長</div>
+          <div class="flex flex-wrap gap-2" id="my-skill-tags"></div>
+        </div>
+
+        <!-- 興趣 -->
+        <div>
+          <div class="text-sm font-bold text-rose-600 mb-2">🎯 我的五項興趣</div>
+          <div class="flex flex-wrap gap-2" id="my-interest-tags"></div>
+        </div>
+
+        <!-- 特殊標籤 -->
+        <div>
+          <div class="text-sm font-bold text-amber-600 mb-2">✨ 遊戲解鎖特殊標籤</div>
+          <div class="flex flex-wrap gap-2" id="my-special-tags"></div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- 底部固定導覽列（三顆大按鈕） -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 px-4 py-2.5">
+    <div class="max-w-md mx-auto grid grid-cols-3 gap-2">
+      <button onclick="switchTab('nearby')" id="nav-nearby" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 bg-indigo-50 font-black transition">
+        <span class="text-xl leading-none mb-1">📍</span>
+        <span class="text-sm">附近雷達</span>
+      </button>
+      <button onclick="switchTab('explore')" id="nav-explore" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold transition">
+        <span class="text-xl leading-none mb-1">🔍</span>
+        <span class="text-sm">標籤篩選</span>
+      </button>
+      <button onclick="switchTab('profile')" id="nav-profile" class="flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold transition">
+        <span class="text-xl leading-none mb-1">🪪</span>
+        <span class="text-sm">我的名片</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- 彈窗一：兩人緣分比對卡 -->
+  <div id="compare-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-end sm:items-center justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <span class="text-sm font-bold text-slate-400">雙人緣分檢測</span>
+        <button onclick="closeCompareModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-base flex items-center justify-center">✕</button>
+      </div>
+      <div id="compare-modal-content"></div>
+    </div>
+  </div>
+
+  <!-- 彈窗二：趣味測驗 -->
+  <div id="quiz-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl">
+      <div class="flex justify-between items-center mb-4">
+        <span class="text-sm font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">🎲 趣味個性測驗</span>
+        <button onclick="closeQuizModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-700 font-bold text-base">✕</button>
+      </div>
+      <div id="quiz-content"></div>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // 1. 狀態與種子資料
+    // ==============================
+    let currentTab = 'nearby';
+    let currentMode = 'business';
+    let radiusLimitKm = 3;      // 預設搜尋 3 公里內
+    let scoreThreshold = 60;    // 預設顯示契合度 60% 以上
+    let activeFilters = [];
+
+    // 預設模擬座標（高雄市三民區大昌路一帶）
+    let myCoords = { lat: 22.6485, lng: 120.3282 };
+
+    const myProfile = {
+      name: '陳冠宇',
+      company: '星海數位行銷・創辦人',
+      bio: '喜歡用數據拆解商業問題，週末不是在晨跑就是在尋找好吃的日式料理。',
+      birthDecade: '1980年代',
+      city: '高雄市',
+      zodiac: '天秤座',
+      blood: 'O型',
+      skills: ['行銷企劃', 'AI工具應用', '簡報演說', '品牌公關', '數據分析'],
+      interests: ['日料控', '晨跑慢跑', '手沖咖啡', '投資研究', '日本自由行'],
+      specialTags: ['雙面全熟派', '行動飲水機(3000cc+)'],
+      places: ['碳佐麻里精品燒肉', '美術館綠園道', '駁二藝術特區']
+    };
+
+    // 成員資料庫（含經緯度座標供附近雷達計算距離）
+    const membersDB = [
+      {
+        id: 1,
+        name: '林雅婷',
+        avatarBg: 'from-rose-500 to-orange-400',
+        lat: 22.6512, lng: 120.3295, // 距離約 0.3 km
+        company: '築夢建築師事務所・專案經理',
+        bio: '熱愛空間美學與日本建築旅行，下班後喜歡小酌一杯紅酒。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '天秤座',
+        blood: 'A型',
+        skills: ['專案控管', '平面視覺設計', '活動策展', '簡報演說', '品牌公關'],
+        interests: ['日料控', '日本自由行', '品酒微醺', '登山露營', '閱讀商業書'],
+        specialTags: ['雙面全熟派', '飯店放空派'],
+        places: ['碳佐麻里精品燒肉', '高雄市立美術館', '駁二藝術特區']
+      },
+      {
+        id: 2,
+        name: '張哲瑋',
+        avatarBg: 'from-blue-600 to-cyan-500',
+        lat: 22.6580, lng: 120.3190, // 距離約 1.4 km
+        company: '瑞豐科技・技術長 CTO',
+        bio: '寫程式也寫交易策略，每天早上固定跑 5K 醒腦。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '水瓶座',
+        blood: 'O型',
+        skills: ['網頁與程式', 'AI工具應用', '數據分析', '投資理財', '團隊管理'],
+        interests: ['晨跑慢跑', '投資研究', '手沖咖啡', '健身重訓', '日料控'],
+        specialTags: ['行動飲水機(3000cc+)', '晨型自律人'],
+        places: ['美術館綠園道', '澄清湖步道', '碳佐麻里精品燒肉']
+      },
+      {
+        id: 3,
+        name: '劉家豪',
+        avatarBg: 'from-amber-500 to-red-500',
+        lat: 22.6695, lng: 120.3210, // 距離約 2.4 km
+        company: '南台灣冷鏈物流・營運副總',
+        bio: '傳統產業二代接班轉型中，正在導入 AI 自動化系統，歡迎同業交流。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '獅子座',
+        blood: 'O型',
+        skills: ['團隊管理', '業務開發', 'AI工具應用', '專案控管', '投資理財'],
+        interests: ['健身重訓', '日料控', '登山露營', '國內秘境旅遊', '投資研究'],
+        specialTags: ['雙面全熟派', '特種兵踩點王'],
+        places: ['碳佐麻里精品燒肉', '柴山秘境海灘']
+      },
+      {
+        id: 4,
+        name: '蔡佩珊',
+        avatarBg: 'from-teal-500 to-emerald-500',
+        lat: 22.6260, lng: 120.3410, // 距離約 2.8 km
+        company: '康健連鎖診所・營運長',
+        bio: '關注預防醫學與大健康產業，喜歡研究健康料理與瑜伽。',
+        birthDecade: '1980年代',
+        city: '高雄市',
+        zodiac: '處女座',
+        blood: 'O型',
+        skills: ['團隊管理', '行銷企劃', '數據分析', '活動策展', '品牌公關'],
+        interests: ['烹飪烘焙', '晨跑慢跑', '閱讀商業書', '手沖咖啡', '國內秘境旅遊'],
+        specialTags: ['行動飲水機(3000cc+)', '晨型自律人'],
+        places: ['美術館綠園道', '衛武營國家藝術文化中心']
+      },
+      {
+        id: 5,
+        name: '王柏翰',
+        avatarBg: 'from-emerald-600 to-teal-600',
+        lat: 22.6215, lng: 120.2890, // 距離約 5.0 km
+        company: '安泰聯合會計師事務所・合夥人',
+        bio: '專注企業財稅與股權規劃，假日喜歡打高爾夫與帶毛小孩出遊。',
+        birthDecade: '1970年代',
+        city: '高雄市',
+        zodiac: '摩羯座',
+        blood: 'B型',
+        skills: ['財稅規劃', '投資理財', '法律諮詢', '團隊管理', '數據分析'],
+        interests: ['高爾夫', '毛孩爸媽', '品酒微醺', '閱讀商業書', '投資研究'],
+        specialTags: ['半熟流心控', '安靜傾聽者'],
+        places: ['大崗山高爾夫球場', '駁二藝術特區']
+      },
+      {
+        id: 6,
+        name: '許佳穎',
+        avatarBg: 'from-purple-600 to-pink-500',
+        lat: 22.9997, lng: 120.2270, // 台南市（約 40 km）
+        company: '朵拉品牌顧問・執行總監',
+        bio: '幫台灣好品牌說好故事，重度咖啡成癮者，週末常跑台南與高雄咖啡店。',
+        birthDecade: '1990年代',
+        city: '台南市',
+        zodiac: '雙子座',
+        blood: 'O型',
+        skills: ['品牌公關', '行銷企劃', '影音剪輯', '活動策展', '業務開發'],
+        interests: ['手沖咖啡', '烹飪烘焙', '電影追劇', '日本自由行', '羽球網球'],
+        specialTags: ['咖啡續命族', '話題發電機'],
+        places: ['台南奇美博物館', '駁二藝術特區']
+      }
+    ];
+
+    const quizQuestions = [
+      {
+        q: '早餐店點荷包蛋，你的堅持是？',
+        a: { label: '🍳 雙面全熟焦香派', tag: '雙面全熟派' },
+        b: { label: '🥚 半熟蛋黃流心控', tag: '半熟流心控' }
+      },
+      {
+        q: '每天的飲水與飲料習慣？',
+        a: { label: '💧 每天喝水 3000cc+ 水桶級', tag: '行動飲水機(3000cc+)' },
+        b: { label: '☕ 沒喝咖啡無法開機', tag: '咖啡續命族' }
+      },
+      {
+        q: '難得休假出國旅遊的風格？',
+        a: { label: '🏃 行程排滿的特種兵踩點', tag: '特種兵踩點王' },
+        b: { label: '🛌 睡到自然醒的飯店放空派', tag: '飯店放空派' }
+      }
+    ];
+    let quizStep = 0;
+
+    // ==============================
+    // 2. 距離與契合度計算
+    // ==============================
+    function getDistanceKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatDistance(km) {
+      if (km < 1) return `${Math.round(km * 1000)}m`;
+      return `${km.toFixed(1)}km`;
+    }
+
+    function calculateMatch(person) {
+      const sharedBasics = [];
+      if (myProfile.birthDecade === person.birthDecade) sharedBasics.push(person.birthDecade);
+      if (myProfile.city === person.city) sharedBasics.push(person.city);
+      if (myProfile.zodiac === person.zodiac) sharedBasics.push(person.zodiac);
+      if (myProfile.blood === person.blood) sharedBasics.push(person.blood);
+
+      const sharedSkills = person.skills.filter(s => myProfile.skills.includes(s));
+      const sharedInterests = person.interests.filter(i => myProfile.interests.includes(i));
+      const sharedSpecials = person.specialTags.filter(t => myProfile.specialTags.includes(t));
+      const sharedPlaces = person.places.filter(p => myProfile.places.includes(p));
+
+      const totalSharedCount =
+        sharedBasics.length + sharedSkills.length + sharedInterests.length + sharedSpecials.length + sharedPlaces.length;
+
+      const score = Math.min(99, 35 + totalSharedCount * 9);
+      const distanceKm = getDistanceKm(myCoords.lat, myCoords.lng, person.lat, person.lng);
+
+      let tier = { code: 'N', title: '初次相識', badgeClass: 'bg-slate-200 text-slate-700', cardClass: 'bg-white border-slate-200' };
+      if (totalSharedCount >= 6) {
+        tier = { code: 'SSR', title: '靈魂雙胞胎', badgeClass: 'bg-amber-500 text-white', cardClass: 'ssr-card' };
+      } else if (totalSharedCount >= 4) {
+        tier = { code: 'SR', title: '相見恨晚', badgeClass: 'bg-blue-600 text-white', cardClass: 'sr-card' };
+      }
+
+      return {
+        sharedBasics, sharedSkills, sharedInterests, sharedSpecials, sharedPlaces,
+        totalSharedCount, score, distanceKm, tier
+      };
+    }
+
+    // ==============================
+    // 3. 分頁與模式切換
+    // ==============================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      ['nearby', 'explore', 'profile'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 bg-indigo-50 font-black transition';
+        } else {
+          navBtn.className = 'flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 font-bold transition';
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      const btnBus = document.getElementById('btn-mode-business');
+      const btnSoc = document.getElementById('btn-mode-social');
+      if (mode === 'business') {
+        btnBus.className = 'px-4 py-1.5 rounded-full bg-indigo-600 text-white transition';
+        btnSoc.className = 'px-4 py-1.5 rounded-full text-slate-600 transition';
+      } else {
+        btnSoc.className = 'px-4 py-1.5 rounded-full bg-rose-500 text-white transition';
+        btnBus.className = 'px-4 py-1.5 rounded-full text-slate-600 transition';
+      }
+      renderAll();
+    }
+
+    function setRadius(km) {
+      radiusLimitKm = km;
+      [1, 3, 10].forEach(val => {
+        const btn = document.getElementById(`rad-${val}`);
+        btn.className = val === km
+          ? 'py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600'
+          : 'py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200';
+      });
+      renderNearbyList();
+    }
+
+    function setThreshold(val) {
+      scoreThreshold = val;
+      document.getElementById('threshold-display').textContent = `${val}% 以上`;
+      [50, 60, 75].forEach(num => {
+        const btn = document.getElementById(`th-${num}`);
+        btn.className = num === val
+          ? 'py-2.5 rounded-xl text-sm font-bold border transition bg-indigo-600 text-white border-indigo-600'
+          : 'py-2.5 rounded-xl text-sm font-bold border transition bg-slate-100 text-slate-700 border-slate-200';
+      });
+      renderNearbyList();
+    }
+
+    function requestRealGPS() {
+      const statusEl = document.getElementById('location-status-text');
+      if (!navigator.geolocation) {
+        statusEl.textContent = '瀏覽器不支援 GPS 定位';
+        return;
+      }
+      statusEl.textContent = '正在取得手機 GPS 位置...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          statusEl.textContent = '目前位置：已開啟手機即時定位';
+          renderNearbyList();
+        },
+        () => {
+          statusEl.textContent = '定位未授權，維持高雄市三民區模擬座標';
+        }
+      );
+    }
+
+    // ==============================
+    // 4. 卡片與清單渲染（簡潔大字版）
+    // ==============================
+    function buildPersonCardHTML(person, match, showDistance = false) {
+      const topShared = [
+        ...match.sharedBasics,
+        ...match.sharedSkills,
+        ...match.sharedInterests,
+        ...match.sharedSpecials
+      ].slice(0, 3);
+
+      return `
+        <div onclick="openCompareModal(${person.id})" class="cursor-pointer rounded-3xl p-5 shadow-xs border transition active:scale-[0.99] ${match.tier.cardClass}">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${person.avatarBg} text-white font-black text-xl flex items-center justify-center shrink-0">
+                ${person.name.slice(0, 1)}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-lg text-slate-900 truncate">${person.name}</span>
+                  ${showDistance ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-900 text-white shrink-0">📍 ${formatDistance(match.distanceKm)}</span>` : ''}
+                </div>
+                <p class="text-sm text-slate-600 truncate mt-0.5">
+                  ${currentMode === 'business' ? person.company : `${person.city}・${person.zodiac}・${person.blood}`}
+                </p>
+              </div>
+            </div>
+
+            <div class="text-right shrink-0 pl-2">
+              <div class="text-2xl font-black text-indigo-600 leading-none">${match.score}%</div>
+              <div class="text-xs font-bold text-slate-500 mt-1">契合度</div>
+            </div>
+          </div>
+
+          ${topShared.length > 0 ? `
+            <div class="mt-4 pt-3.5 border-t border-slate-200/70 flex items-center gap-2 flex-wrap">
+              <span class="text-sm font-bold text-amber-800">✨ 共同點：</span>
+              ${topShared.map(t => `
+                <span class="text-sm px-3 py-1 rounded-xl bg-white/90 text-slate-800 font-bold border border-slate-200/80">#${t}</span>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderNearbyList() {
+      const results = membersDB
+        .map(person => ({ person, match: calculateMatch(person) }))
+        .filter(item => item.match.distanceKm <= radiusLimitKm && item.match.score >= scoreThreshold)
+        .sort((a, b) => b.match.score - a.match.score);
+
+      document.getElementById('nearby-count-badge').textContent = `${results.length} 位符合`;
+      const container = document.getElementById('nearby-list');
+
+      if (results.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200 space-y-2">
+            <div class="text-4xl">📡</div>
+            <p class="text-base font-bold text-slate-800">這個範圍內暫無符合門檻的人</p>
+            <p class="text-sm text-slate-500">試著放寬搜尋距離或調低契合度門檻</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = results.map(r => buildPersonCardHTML(r.person, r.match, true)).join('');
+    }
+
+    function renderExploreSection() {
+      const tagPool = ['日料控', '高雄市', '1980年代', 'AI工具應用', '晨跑慢跑', '手沖咖啡', '投資研究', '天秤座', '行銷企劃', '日本自由行'];
+      document.getElementById('all-filter-tags').innerHTML = tagPool.map(tag => {
+        const active = activeFilters.includes(tag);
+        return `
+          <button onclick="toggleFilter('${tag}')" class="text-sm px-3.5 py-2 rounded-xl font-bold border transition ${
+            active
+              ? 'bg-indigo-600 text-white border-indigo-600'
+              : 'bg-slate-50 text-slate-700 border-slate-200'
+          }">
+            ${active ? '✓ ' : ''}#${tag}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('btn-clear-filter').classList.toggle('hidden', activeFilters.length === 0);
+
+      const filtered = membersDB.filter(person => {
+        if (activeFilters.length === 0) return true;
+        const allTags = [person.birthDecade, person.city, person.zodiac, person.blood, ...person.skills, ...person.interests, ...person.specialTags];
+        return activeFilters.every(f => allTags.includes(f));
+      }).map(person => ({ person, match: calculateMatch(person) }))
+        .sort((a, b) => b.match.score - a.match.score);
+
+      document.getElementById('explore-count-badge').textContent = `${filtered.length} 人`;
+      document.getElementById('explore-list').innerHTML = filtered.map(r => buildPersonCardHTML(r.person, r.match, false)).join('');
+    }
+
+    function toggleFilter(tag) {
+      if (activeFilters.includes(tag)) {
+        activeFilters = activeFilters.filter(t => t !== tag);
+      } else {
+        activeFilters.push(tag);
+      }
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    function clearFilters() {
+      activeFilters = [];
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    function jumpToTagSearch(tag) {
+      activeFilters = [tag];
+      switchTab('explore');
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    function renderProfileSection() {
+      const basics = [myProfile.birthDecade, myProfile.city, myProfile.zodiac, myProfile.blood];
+      document.getElementById('my-basic-tags').innerHTML = basics.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-slate-100 text-slate-800 font-bold border border-slate-200">#${t}</button>
+      `).join('');
+
+      document.getElementById('my-skill-tags').innerHTML = myProfile.skills.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-800 font-bold border border-indigo-200">#${t}</button>
+      `).join('');
+
+      document.getElementById('my-interest-tags').innerHTML = myProfile.interests.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-rose-50 text-rose-800 font-bold border border-rose-200">#${t}</button>
+      `).join('');
+
+      document.getElementById('my-special-tags').innerHTML = myProfile.specialTags.map(t => `
+        <button onclick="jumpToTagSearch('${t}')" class="text-sm px-3.5 py-2 rounded-xl bg-amber-50 text-amber-900 font-bold border border-amber-300">🏅 #${t}</button>
+      `).join('');
+    }
+
+    // ==============================
+    // 5. 雙人比對彈窗與趣味測驗
+    // ==============================
+    function openCompareModal(personId) {
+      const person = membersDB.find(p => p.id === personId);
+      if (!person) return;
+      const match = calculateMatch(person);
+
+      let icebreaker = `你們都在${person.city}生活，不妨聊聊最近的工作與生活近況！`;
+      if (match.sharedPlaces.length > 0) {
+        icebreaker = `太巧了！你們都去過「${match.sharedPlaces[0]}」，直接問他必點哪道菜當開場白吧！`;
+      } else if (match.sharedInterests.length > 0) {
+        icebreaker = `你們都喜歡「#${match.sharedInterests[0]}」，從這個共同嗜好聊起最自然！`;
+      }
+
+      document.getElementById('compare-modal-content').innerHTML = `
+        <div class="rounded-2xl p-4 mb-4 ${match.tier.cardClass}">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-black px-2.5 py-1 rounded-full ${match.tier.badgeClass}">${match.tier.code}・${match.tier.title}</span>
+              <h3 class="text-xl font-black text-slate-900 mt-2">${person.name}</h3>
+              <p class="text-sm text-slate-600 mt-0.5">${person.company}</p>
+            </div>
+            <div class="text-center bg-white px-3.5 py-2 rounded-2xl">
+              <div class="text-2xl font-black text-indigo-600">${match.score}%</div>
+              <div class="text-xs font-bold text-slate-500">契合度</div>
+            </div>
+          </div>
+          <p class="text-sm text-slate-700 mt-3 bg-white/80 p-3 rounded-xl leading-relaxed">${person.bio}</p>
+        </div>
+
+        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 mb-4">
+          <div class="text-sm font-black text-indigo-900 mb-1">💡 破冰話題建議</div>
+          <p class="text-sm text-indigo-950 leading-relaxed">${icebreaker}</p>
+        </div>
+
+        <div class="mb-4">
+          <div class="text-sm font-bold text-slate-500 mb-2">📍 足跡與愛店</div>
+          <div class="flex flex-wrap gap-2">
+            ${person.places.map(place => {
+              const isShared = myProfile.places.includes(place);
+              return `<span class="text-sm px-3 py-1.5 rounded-xl font-bold border ${isShared ? 'bg-emerald-100 text-emerald-900 border-emerald-400' : 'bg-slate-100 text-slate-600 border-slate-200'}">${isShared ? '🔥 共同：' : ''}${place}</span>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="mb-5">
+          <div class="text-sm font-bold text-slate-500 mb-2">🎯 興趣與專長（點「+我也是」複製標籤）</div>
+          <div class="flex flex-wrap gap-2">
+            ${[...person.skills, ...person.interests].map(tag => {
+              const isShared = myProfile.skills.includes(tag) || myProfile.interests.includes(tag);
+              const cat = person.skills.includes(tag) ? 'skills' : 'interests';
+              return isShared
+                ? `<span class="text-sm px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold">✓ #${tag}</span>`
+                : `<button onclick="adoptTag('${cat}', '${tag}', ${person.id})" class="text-sm px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 font-bold">#${tag} <span class="text-indigo-600 ml-1">+我也是</span></button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <button onclick="closeCompareModal()" class="w-full py-3.5 rounded-2xl bg-slate-900 text-white font-bold text-base">關閉</button>
+      `;
+
+      const modal = document.getElementById('compare-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCompareModal() {
+      const modal = document.getElementById('compare-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function adoptTag(category, tag, personId) {
+      if (!myProfile[category].includes(tag)) {
+        if (myProfile[category].length >= 5) myProfile[category].pop();
+        myProfile[category].unshift(tag);
+        renderAll();
+        openCompareModal(personId);
+      }
+    }
+
+    function openQuizModal() {
+      quizStep = 0;
+      renderQuizStep();
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQuizModal() {
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderQuizStep() {
+      const container = document.getElementById('quiz-content');
+      if (quizStep >= quizQuestions.length) {
+        container.innerHTML = `
+          <div class="text-center py-4 space-y-3">
+            <div class="text-4xl">🎉</div>
+            <h4 class="text-xl font-black text-slate-900">個性標籤已更新！</h4>
+            <p class="text-sm text-slate-600">系統已重新計算你與附近成員的契合度。</p>
+            <button onclick="closeQuizModal()" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold text-base">查看結果</button>
+          </div>
+        `;
+        renderAll();
+        return;
+      }
+
+      const item = quizQuestions[quizStep];
+      container.innerHTML = `
+        <div class="text-sm text-slate-400 font-bold mb-1">第 ${quizStep + 1} / ${quizQuestions.length} 題</div>
+        <h4 class="text-lg font-black text-slate-900 mb-4">${item.q}</h4>
+        <div class="space-y-3">
+          <button onclick="answerQuiz('${item.a.tag}', '${item.b.tag}')" class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 font-bold text-base transition">${item.a.label}</button>
+          <button onclick="answerQuiz('${item.b.tag}', '${item.a.tag}')" class="w-full text-left p-4 rounded-2xl border-2 border-slate-200 hover:border-amber-500 font-bold text-base transition">${item.b.label}</button>
+        </div>
+      `;
+    }
+
+    function answerQuiz(chosenTag, oppositeTag) {
+      myProfile.specialTags = myProfile.specialTags.filter(t => t !== oppositeTag && t !== chosenTag);
+      myProfile.specialTags.unshift(chosenTag);
+      if (myProfile.specialTags.length > 3) myProfile.specialTags.pop();
+      quizStep++;
+      renderQuizStep();
+    }
+
+    function renderAll() {
+      renderNearbyList();
+      renderExploreSection();
+      renderProfileSection();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
